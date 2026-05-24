@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>backend-tablet</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; padding: 2rem; max-width: 800px; margin: 0 auto; }
+  h1 { color: #38bdf8; margin-bottom: 0.5rem; }
+  h2 { color: #94a3b8; margin: 1.5rem 0 0.5rem; font-size: 1.1rem; }
+  .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin: 1rem 0; }
+  .card { background: #1e293b; border-radius: 8px; padding: 1rem; border: 1px solid #334155; }
+  .card .label { color: #64748b; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .card .value { color: #e2e8f0; font-size: 1.2rem; font-weight: 600; margin-top: 0.25rem; }
+  .notes { list-style: none; }
+  .notes li { background: #1e293b; border-radius: 8px; padding: 1rem; margin-bottom: 0.5rem; border: 1px solid #334155; }
+  .notes li .title { color: #38bdf8; font-weight: 600; }
+  .notes li .body { color: #94a3b8; margin-top: 0.25rem; font-size: 0.9rem; }
+  .error { color: #f87171; }
+  pre { background: #1e293b; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.85rem; border: 1px solid #334155; }
+</style>
+</head>
+<body>
+  <h1>backend-tablet</h1>
+  <p style="color:#64748b;">REST server running on Alpine Linux</p>
+
+  <h2>System Status</h2>
+  <div class="status-grid" id="status">
+    <div class="card"><div class="label">Uptime</div><div class="value" id="uptime">...</div></div>
+    <div class="card"><div class="label">Memory</div><div class="value" id="memory">...</div></div>
+    <div class="card"><div class="label">CPU</div><div class="value" id="cpu">...</div></div>
+    <div class="card"><div class="label">Disk</div><div class="value" id="disk">...</div></div>
+    <div class="card"><div class="label">Load</div><div class="value" id="load">...</div></div>
+    <div class="card"><div class="label">Processes</div><div class="value" id="processes">...</div></div>
+  </div>
+
+  <h2>Notes</h2>
+  <ul class="notes" id="notes"></ul>
+
+  <h2>Logs</h2>
+  <pre id="logs">Loading...</pre>
+
+<script>
+async function fetchStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    document.getElementById('uptime').textContent = d.uptime || '?';
+    document.getElementById('memory').textContent = d.memory || '?';
+    document.getElementById('cpu').textContent = d.cpu || '?';
+    document.getElementById('disk').textContent = d.disk || '?';
+    document.getElementById('load').textContent = d.load || '?';
+    document.getElementById('processes').textContent = d.processes || '?';
+  } catch (e) {
+    document.getElementById('status').innerHTML = `<div class="card error">Failed to fetch status: ${e.message}</div>`;
+  }
+}
+
+async function fetchNotes() {
+  try {
+    const r = await fetch('/api/notes');
+    const notes = await r.json();
+    const el = document.getElementById('notes');
+    if (notes.length === 0) {
+      el.innerHTML = '<li style="color:#64748b;">No notes yet.</li>';
+      return;
+    }
+    el.innerHTML = notes.map(n =>
+      `<li><div class="title">#${n.id}: ${escHtml(n.title)}</div><div class="body">${escHtml(n.body)}</div></li>`
+    ).join('');
+  } catch (e) {
+    document.getElementById('notes').innerHTML = `<li class="error">Failed to load notes: ${e.message}</li>`;
+  }
+}
+
+async function fetchLogs() {
+  try {
+    const r = await fetch('/api/logs');
+    const logs = await r.json();
+    document.getElementById('logs').textContent = logs.join('\n');
+  } catch (e) {
+    document.getElementById('logs').textContent = 'Failed to load logs: ' + e.message;
+  }
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+fetchStatus();
+fetchNotes();
+fetchLogs();
+setInterval(fetchStatus, 5000);
+</script>
+</body>
+</html>
